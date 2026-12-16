@@ -19,12 +19,34 @@ jobs:
 
       - name: Unpack MyDaySchedule archive
         run: |
-          for z in "MyDaySchedule-Game-Updated.zip" "MyDaySchedule-all.zip" "MyDaySchedule-part2 (1).zip" "MyDaySchedule-part2.zip" "MyDaySchedule.zip" *.zip; do
-            if [ -f "$z" ]; then
-              echo "Unpacking $z..."
-              unzip -qo "$z" -d _unpacked
-            fi
-          done
+          python3 - << 'EOF'
+          import glob, os, shutil, zipfile
+
+          zips = [
+              "MyDaySchedule-Game-Updated.zip",
+              "MyDaySchedule-all.zip",
+              "MyDaySchedule-part2 (1).zip",
+              "MyDaySchedule-part2.zip",
+              "MyDaySchedule.zip",
+          ] + sorted(glob.glob("*.zip"))
+
+          seen = set()
+          os.makedirs("_unpacked", exist_ok=True)
+          for z in zips:
+              if z in seen or not os.path.isfile(z):
+                  continue
+              seen.add(z)
+              print(f"Unpacking {z}...")
+              with zipfile.ZipFile(z, "r") as zf:
+                  for info in zf.infolist():
+                      fixed = info.filename.replace("\\", "/")
+                      if not fixed or fixed.endswith("/"):
+                          continue
+                      target = os.path.join("_unpacked", fixed)
+                      os.makedirs(os.path.dirname(target), exist_ok=True)
+                      with zf.open(info) as src, open(target, "wb") as dst:
+                          shutil.copyfileobj(src, dst)
+          EOF
 
           if [ -d "_unpacked" ]; then
             ROOT_DIR=$(find _unpacked -maxdepth 4 \( -name "settings.gradle" -o -name "settings.gradle.kts" -o -name "build.gradle" -o -name "build.gradle.kts" \) | head -n 1 | xargs -r dirname)
